@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Spielplan, Ergebnisse und Tabellen">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏐%3C/text%3E%3C/svg%3E">
+<title>Volleyballturnier</title>
+<style>/*CSS*/</style>
+<style>
+  /* The phone has room for a second line, so names in the bracket are not cut. */
+  .bracket-name { white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+<main class="mx-auto max-w-xl p-3 pb-12">
+  <div id="tabs" class="grid grid-cols-2 gap-2"></div>
+  <div id="phases" class="mt-2 flex rounded-xl bg-white p-1"></div>
+  <div class="relative mt-2">
+    <select id="team" aria-label="Mein Team" class="block w-full appearance-none rounded-xl border border-slate-300 bg-white p-2.5 pr-10 text-base"></select>
+    <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -mt-1 size-2.5 -translate-y-1/2 rotate-45 border-r-2 border-b-2 border-slate-600"></span>
+  </div>
+  <div id="content" class="flex flex-col gap-3 pt-3"></div>
+  <p id="updated" class="pt-4 text-center text-sm text-slate-600"></p>
+</main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+let page = readPage(document.getElementById("data").textContent);
+
+let offline = false;
+
+// The selected competition and team survive a reload; without storage they last until then.
+const store = {
+  get(key) { try { return localStorage.getItem("turnier-" + key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem("turnier-" + key, value); } catch {} },
+};
+const chosen = { tab: store.get("tab"), men: store.get("men") || "", women: store.get("women") || "" };
+// The phase is not stored: the page opens on the current one and follows it until another tab is picked.
+const chosenPhase = {};
+const PHASES = [["group", "Gruppenphase"], ["knockout", "Finalrunde"], ["finished", "Endstand"]];
+
+const competition = () => page.competitions.find((x) => x.key === chosen.tab) || page.competitions[0];
+const accent = (c) => c.key === "men" ? "bg-sky-800 text-white" : "bg-pink-600 text-white";
+const heading = (text) => `<h2 class="pt-2 text-lg font-bold leading-tight">${text}</h2>`;
+
+function currentMatch(c, { court, next, busy }) {
+  const m = c.matches.find((x) => x.id === next[0]);
+  const body = m ? `<div class="flex justify-between gap-3 text-sm text-slate-600"><span>${matchState(c, m, busy)} · ${escapeHtml(m.title)}</span><span class="shrink-0 tabular-nums">ca. ${m.time}</span></div>
+    <div class="break-words py-1 text-lg font-bold leading-snug"><div>${teamName(m.team1)}</div><div>${teamName(m.team2)}</div></div>
+    <div class="break-words text-sm text-slate-600">Schiedsgericht: ${teamName(m.referee)}</div>`
+    : `<div class="text-slate-500">${courtDone(c)}</div>`;
+  return `<div class="overflow-hidden rounded-xl bg-white"><div class="px-3 py-1 font-bold ${accent(c)}">Feld ${court}${courtNote(court)}</div><div class="px-3 py-2">${body}</div></div>`;
+}
+
+// Courts where this competition still plays in its current phase. A shared court is left out once it has moved on,
+// and comes last while the other competition is still on it.
+const courtsInUse = (c) => c.courts.filter((x) => c.matches.some((m) => m.id === x.next[0] && (m.phase === "group") === (c.stage === "group")))
+  .sort((a, b) => a.busy - b.busy);
+
+// Matches of the other competition where this team is the referee. Their referee ID is "women A3".
+const refereeElsewhere = (c, team) => page.competitions.filter((x) => x !== c)
+  .flatMap((x) => x.matches.filter((m) => m.referee.id === `${c.key} ${team}`)
+    .map((m) => ({ ...m, title: `${x.name}, ${m.title}`, referee: { ...m.referee, id: team } })));
+// By the expected time, because a court can run late or early.
+const byTime = (a, b) => a.time.localeCompare(b.time) || a.court - b.court;
+
+function matchRow(m, team, current) {
+  const owner = page.competitions.find((x) => x.matches.some((o) => o.id === m.id));
+  const delay = delayNote(m, current && matchState(owner, m) === "Aktuell");
+  const side = (t, n) => `<div class="flex justify-between gap-3 ${m.winner === n ? "font-bold" : ""}">
+    <span class="min-w-0 break-words ${team && t.id === team ? "underline" : ""}">${teamName(t)}</span>
+    <span class="flex shrink-0 tabular-nums">${m.sets.map((s) => `<span class="w-7 text-right">${s[n - 1]}</span>`).join("")}</span></div>`;
+  return `<li class="flex gap-3 border-t border-slate-200 px-3 py-2 first:border-t-0 ${current ? "bg-amber-200" : ""}">
+    <div class="w-12 shrink-0 tabular-nums text-slate-600">${m.time}<div class="text-sm">Feld ${m.court}</div></div>
+    <div class="min-w-0 flex-1">${side(m.team1, 1)}${side(m.team2, 2)}
+      ${delay ? `<div class="text-sm font-semibold">${delay}</div>` : ""}
+      ${matchNote(m) ? `<div class="text-sm font-semibold text-amber-800">${matchNote(m)}</div>` : ""}
+      <div class="break-words text-sm text-slate-600">${escapeHtml(m.title)} · <span class="inline-block max-w-full ${team && m.referee.id === team ? "font-bold underline" : ""}">Schiedsgericht: ${teamName(m.referee)}</span></div></div></li>`;
+}
+
+// All matches of one phase in order of time, with the breaks before and between them.
+function matchList(c, phase, team) {
+  const inPhase = (m) => (m.phase === "group") === (phase === "group");
+  const matches = c.matches.filter(inPhase).sort(byTime);
+  const shown = !team ? matches : [...matches.filter((m) => [m.team1.id, m.team2.id, m.referee.id].includes(team)),
+    ...refereeElsewhere(c, team).filter(inPhase)].sort(byTime);
+  if (!shown.length) return `<p class="rounded-xl bg-white p-3 text-slate-600">Für dieses Team steht hier noch kein Spiel fest.</p>`;
+  const current = page.competitions.flatMap((x) => x.courts.filter((o) => !o.busy).map((o) => x.matches.find((m) => m.id === o.next[0]))
+    .filter((m) => m && !converting(x, m)).map((m) => m.id));
+  const firstSlot = Math.min(...matches.map((m) => m.slot));
+  const breaks = c.breaks.filter((b) => b.after_slot >= firstSlot - 1).sort((a, b) => a.time.localeCompare(b.time));
+  // A conversion stands by its time, but always before the matches after it on its court.
+  const isBefore = (b, m) => b.court && b.court !== m.court ? b.time <= m.time : b.after_slot < m.slot;
+  let rows = "";
+  for (const m of shown) {
+    while (breaks.length && isBefore(breaks[0], m)) {
+      const b = breaks.shift();
+      rows += `<li class="flex gap-3 border-t border-slate-200 bg-slate-200 px-3 py-2 first:border-t-0"><span class="w-12 shrink-0 tabular-nums text-slate-600">${b.time}</span><span>${b.court ? `Feld ${b.court}: ` : ""}${escapeHtml(b.name)} (${b.minutes}&nbsp;Min.)</span></li>`;
+    }
+    rows += matchRow(m, team, current.includes(m.id));
+  }
+  return `<ol class="overflow-hidden rounded-xl bg-white leading-snug">${rows}</ol>`;
+}
+
+function table(title, data, team) {
+  const rows = data.rows.map((r) => `<tr class="border-t border-slate-200"><td class="w-7 py-1.5 tabular-nums">${r.place ?? "–"}</td>
+    <td class="wrap-anywhere py-1.5 font-semibold ${team && r.id === team ? "underline" : ""}">${teamName(r)}${r.tied ? " (Los offen)" : ""}</td>
+    <td class="py-1.5 pl-2 text-right tabular-nums">${r.wins}:${r.losses}</td><td class="py-1.5 pl-2 text-right tabular-nums">${r.plus}:${r.minus}</td><td class="py-1.5 pl-2 text-right tabular-nums">${difference(r)}</td></tr>`).join("");
+  return `<div class="rounded-xl bg-white px-3 py-2"><table class="w-full leading-snug"><thead><tr class="text-right text-sm text-slate-600"><th colspan="2" class="pb-1 text-left text-base font-bold text-slate-900">${title}</th><th class="pb-1 pl-2 font-normal">S:N</th><th class="pb-1 pl-2 font-normal">Bälle</th><th class="pb-1 pl-2 font-normal">Diff.</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// During the group phase: what each place leads to, so that a team can plan its afternoon.
+function outlook(c, team) {
+  const at = (m) => `ca.&nbsp;${m.time}, Feld&nbsp;${m.court}`;
+  return `<div class="pt-3 text-sm text-slate-600">So geht es nach der Gruppenphase weiter</div><ul class="text-sm">${c.outlook[team[0]].map((o) => `<li class="flex gap-2 border-t border-slate-200 py-1 first:border-t-0"><span class="w-14 shrink-0 font-bold">${o.place}.&nbsp;Platz</span><span class="min-w-0">${o.match
+    ? `${escapeHtml(o.match.title)}, ${at(o.match)}` : ""}${o.referee.map((m) => `<span class="block text-slate-600">Schiedsgericht ${at(m)}</span>`).join("")}</span></li>`).join("")}</ul>`;
+}
+
+function teamBox(c, team) {
+  const open = c.matches.filter((m) => !m.played).sort(byTime);
+  const play = open.find((m) => m.team1.id === team || m.team2.id === team);
+  const referee = [...open, ...refereeElsewhere(c, team).filter((m) => !m.played)].sort(byTime).find((m) => m.referee.id === team);
+  // Only for matches of this competition: the other one has its own list of courts.
+  const running = (m) => m && c.courts.some((x) => !x.busy && x.next[0] === m.id) && matchState(c, m) === "Aktuell";
+  const line = (label, m, text) => `<div class="pt-2"><div class="text-sm text-slate-600">${label}</div>${m
+    ? `<div class="text-lg font-bold leading-snug">ca. ${m.time}, Feld ${m.court}${courtNote(m.court)}</div>${delayNote(m, running(m)) ? `<div class="text-sm font-semibold">${delayNote(m)} als geplant (${m.planned_time})</div>` : ""}<div class="break-words">${text(m)}</div>`
+    : `<div>Derzeit nichts eingeteilt</div>`}</div>`;
+  const title = (m) => `<span class="text-slate-600"> · ${escapeHtml(m.title)}</span>`;
+  const place = c.ranking.find((r) => r.id === team);
+  return `<div class="overflow-hidden rounded-xl bg-white"><div class="break-words px-3 py-1 font-bold ${accent(c)}">${escapeHtml(c.teams.find((t) => t.id === team).name)}</div><div class="px-3 pb-2">
+    ${place ? `<div class="pt-2 text-lg font-bold">Endstand: Platz ${place.place}</div>` : ""}
+    ${open.length ? line(running(play) ? "Jetzt: Spiel" : "Nächstes Spiel", play, (m) => "gegen " + teamName(m.team1.id === team ? m.team2 : m.team1) + title(m))
+      + line(running(referee) ? "Jetzt: Schiedsgericht" : "Nächstes Schiedsgericht", referee, (m) => teamName(m.team1) + " gegen " + teamName(m.team2) + title(m))
+      + (c.stage === "group" ? outlook(c, team)
+        : `<p class="pt-2 text-sm text-slate-600">Weitere Einsätze können sich aus den Ergebnissen ergeben.</p>`) : ""}</div></div>`;
+}
+
+function ranking(c, team) {
+  return `<ol class="rounded-xl bg-white px-3 py-1">${c.ranking.map((r) => `<li class="flex gap-2 border-t border-slate-200 py-2 first:border-t-0"><span class="w-7 shrink-0 tabular-nums">${r.place}.</span><span class="min-w-0 break-words ${r.id ? "font-semibold" : "text-slate-500"} ${team && r.id === team ? "underline" : ""}">${r.id ? escapeHtml(r.name) : "offen"}</span></li>`).join("")}</ol>`;
+}
+
+function render() {
+  const c = competition();
+  if (!c.teams.some((t) => t.id === chosen[c.key])) chosen[c.key] = "";
+  const team = chosen[c.key];
+  const phase = chosenPhase[c.key] || c.stage;
+  document.title = page.title;
+  document.getElementById("updated").textContent = `${offline ? "Keine Verbindung, vielleicht nicht aktuell. " : "Alle Zeiten sind ungefähr. "}Aktualisiert: ${formatClock(page.updated)}`;
+  document.getElementById("tabs").innerHTML = page.competitions.map((x) =>
+    `<button data-tab="${x.key}" aria-pressed="${x === c}" class="rounded-xl p-2.5 text-lg font-bold leading-tight ${x === c ? accent(x) : "bg-white text-slate-700"}">${escapeHtml(x.name)}</button>`).join("");
+  document.getElementById("phases").innerHTML = PHASES.map(([key, name]) =>
+    `<button data-phase="${key}" aria-pressed="${key === phase}" class="flex-auto rounded-lg py-2.5 text-sm font-bold ${key === phase ? "bg-slate-700 text-white" : "text-slate-700"}">${name}</button>`).join("");
+  // Rewritten only when it changes, so that a refresh does not disturb the open list.
+  const select = document.getElementById("team");
+  const options = `<option value="">Alle Teams</option>` + c.teams.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("");
+  if (select.shownOptions !== options) select.innerHTML = select.shownOptions = options;
+  if (select.value !== team) select.value = team;
+
+  const top = team ? teamBox(c, team) : phase === c.stage && phase !== "finished" ? courtsInUse(c).map((x) => currentMatch(c, x)).join("") : "";
+  const tables = phase === "group" ? table("Gruppe A", c.tables.A, team) + table("Gruppe B", c.tables.B, team)
+    : hasCrosses(c) ? `<div class="rounded-xl bg-white px-3 py-2 text-sm">${crosses(c, team)}</div>`
+    : table(`Untere Gruppe <span class="whitespace-nowrap">(Platz 7–9)</span>`, c.tables.lower, team);
+  const tree = phase === "knockout" ? `<div class="rounded-xl bg-white px-3 py-2 text-sm">${bracket(c, team)}</div>` : "";
+  document.getElementById("content").innerHTML = top + tree + (phase === "finished"
+    ? ranking(c, team)
+    : tables + heading("Spiele") + matchList(c, phase, team));
+}
+
+document.getElementById("tabs").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  chosen.tab = button.dataset.tab;
+  store.set("tab", chosen.tab);
+  render();
+});
+document.getElementById("phases").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const c = competition();
+  chosenPhase[c.key] = button.dataset.phase === c.stage ? null : button.dataset.phase;
+  render();
+});
+document.getElementById("team").addEventListener("change", (event) => {
+  const c = competition();
+  chosen[c.key] = event.target.value;
+  store.set(c.key, event.target.value);
+  render();
+});
+
+// Online the page fetches itself, so a lost connection keeps the last state on screen.
+async function refresh() {
+  if (location.protocol === "file:") return location.reload();
+  try {
+    const response = await fetch(location.pathname, { cache: "no-store" });
+    if (!response.ok) throw new Error(response.status);
+    offline = false;
+    const html = new DOMParser().parseFromString(await response.text(), "text/html");
+    const next = readPage(html.getElementById("data").textContent);
+    if (next.updated > page.updated) page = next;
+  } catch { offline = true; }
+  render(); // also without new data: "Als Nächstes" depends on the clock
+}
+setInterval(refresh, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+render();
+</script>
+</body>
+</html>

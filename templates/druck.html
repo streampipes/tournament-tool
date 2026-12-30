@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyballturnier: Druck</title>
+<style>/*CSS*/</style>
+<style>
+  /* Paper sizes need real units and page breaks, so this page has its own few rules. */
+  @page { size: A4 landscape; margin: 9mm; }
+  @page portrait { size: A4 portrait; margin: 9mm; }
+  .sheet { break-after: page; width: 277mm; margin: 0 auto; }
+  .portrait { page: portrait; width: 190mm; }
+  .plan, .slip { overflow-wrap: anywhere; hyphens: auto; }
+  .plan td, .plan th { border: 1px solid #64748b; padding: 1.2mm 2mm; vertical-align: top; }
+  .part-plan .plan td { padding-block: .5mm; }
+  .slip { height: 137mm; border: 1px dashed #64748b; padding: 5mm; }
+  .box { height: 11mm; border: 1.5px solid #0f172a; }
+  .tally { display: flex; align-items: center; font-size: 9pt; }
+  .tally span { flex: 1; height: 6mm; line-height: 5.6mm; border: 1px solid #94a3b8; margin-left: -1px; text-align: center; }
+  .tally b { width: 26mm; flex: none; font-size: 8pt; }
+  .short { height: 92mm; padding-block: 4mm; }
+  .fill { display: inline-block; border-bottom: 1px solid #0f172a; }
+  .tick { display: inline-block; width: 4mm; height: 4mm; border: 1px solid #0f172a; vertical-align: -.5mm; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; }
+  .card { height: 91mm; border: 1px dashed #64748b; padding: 4mm; text-align: center; }
+  .card svg { width: 60mm; margin: 0 auto; }
+  .tally .target { background: #e2e8f0; font-weight: bold; }
+  @media print { body { background: white; } }
+  @media screen { .sheet { background: white; padding: 9mm; margin-bottom: 8mm; box-sizing: content-box; } }
+</style>
+</head>
+<body class="bg-slate-200 text-slate-900">
+<div id="pages"></div>
+
+<section id="poster" class="sheet portrait text-center">
+  <h1 class="pt-10 text-6xl font-bold">Spielplan &amp; Ergebnisse</h1>
+  <div class="mx-auto w-[150mm] py-8"><!--QR--></div>
+  <p class="text-3xl">Wann und wo spielt oder pfeift mein Team?</p>
+  <p class="pt-4 text-xl text-slate-600">Code scannen und oben das eigene Team auswählen</p>
+</section>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+const page = readPage(document.getElementById("data").textContent);
+const all = page.competitions.flatMap((c) => c.matches.map((m) => ({ ...m, c })))
+  .sort((a, b) => a.time.localeCompare(b.time) || a.court - b.court);
+
+function plan(title, group) {
+  const matches = all.filter((m) => (m.phase === "group") === group);
+  const courts = [...new Set(matches.map((m) => m.court))].sort();
+  // Breaks of one court are shown in its column, breaks for everyone as a row.
+  const breaks = page.competitions.flatMap((c) => c.breaks)
+    .filter((b, i, list) => list.findIndex((x) => x.time === b.time && x.court === b.court) === i);
+  const last = matches[matches.length - 1].time;
+  const conversions = breaks.filter((b) => b.court && b.time > matches[0].time && b.time < last);
+  const times = [...new Set([...matches, ...conversions].map((x) => x.time))].sort();
+  const cell = (time, court) => {
+    const pause = conversions.find((b) => b.court === court && b.time === time);
+    return matches.filter((m) => m.time === time && m.court === court).map((m) => `<div class="flex justify-between text-xs text-slate-600"><span>${m.c.name} · ${escapeHtml(m.title)}</span><span>${m.id}</span></div>
+      <div class="font-bold">${shortName(m.team1)} – ${shortName(m.team2)}</div><div class="text-xs">Schiedsgericht: ${shortName(m.referee)}</div>`).join("")
+      || (pause ? `${escapeHtml(pause.name)} (${pause.minutes}&nbsp;Min.)` : "");
+  };
+  const rows = times.map((t) => `<tr><td class="tabular-nums font-bold">${t}</td>${courts.map((k) => `<td>${cell(t, k)}</td>`).join("")}</tr>`).join("");
+  const lunch = breaks.filter((b) => !b.court).map((b) => `${escapeHtml(b.name)} ca. ${b.time} (${b.minutes}&nbsp;Min.)`).join(", ");
+  return `<section class="sheet part-plan"><h1 class="pb-2 text-2xl font-bold">${title}</h1>
+    <table class="plan w-full table-fixed border-collapse text-sm leading-tight"><tr class="text-left"><th class="w-[16mm]">ca.</th>${courts.map((k) => `<th>Feld ${k}${courtNote(k)}</th>`).join("")}</tr>${rows}</table>
+    <p class="pt-2 text-sm">${lunch ? lunch + ". " : ""}Alle Zeiten sind ungefähr. Die Teams bitte rechtzeitig am Feld sein.</p></section>`;
+}
+
+// Numbers to cross off, one row for each team and set, a few more than needed because of the two point lead.
+function tally(sets) {
+  const numbers = Array.from({ length: sets.points + 4 }, (_, i) => i + 1)
+    .map((n) => `<span${n === sets.points ? " class='target'" : ""}>${n}</span>`).join("");
+  const row = (set, team) => `<div class="tally pt-[1mm]"><b>${sets.best_of > 1 ? `Satz ${set} · ` : ""}Team ${team}</b>${numbers}</div>`;
+  return Array.from({ length: sets.best_of }, (_, i) => `<div class="pt-[1mm]">${row(i + 1, 1)}${row(i + 1, 2)}</div>`).join("");
+}
+
+function slip(m) {
+  const sets = m, short = sets.best_of === 1;
+  const name = (t) => t.id ? `<span class="${t.name.length > 28 ? "text-base" : "text-xl"} font-bold">${escapeHtml(t.name)}</span>`
+    : `<div class="h-[7mm] border-b border-slate-900"></div><span class="text-xs text-slate-600">${escapeHtml(t.name)}</span>`;
+  const line = (width) => `<span class="fill" style="width: ${width}mm"></span>`;
+  const row = (t) => `<div class="flex items-center gap-[3mm] ${short ? "py-[1mm]" : "py-[2mm]"}"><div class="min-w-0 flex-1 leading-tight wrap-anywhere">${name(t)}</div>${"<div class='box w-[12mm] shrink-0'></div>".repeat(sets.best_of)}</div>`;
+  return `<div class="slip ${short ? "short" : ""} flex flex-col"><div class="flex items-baseline justify-between"><b class="text-3xl">${m.id || `Nr. ${line(30)}`}</b><b class="text-2xl">Feld ${m.court || line(15)}</b></div>
+    <div>${m.id ? `${m.c.name} · ${escapeHtml(m.title)}` : `<span class="tick"></span> Herren &nbsp; <span class="tick"></span> Damen &nbsp; Runde: ${line(60)}`}</div>
+    ${short ? "" : `<div class="mt-[4mm] flex justify-end gap-[3mm] text-center text-xs text-slate-600">${Array.from({ length: sets.best_of }, (_, i) => `<span class="w-[12mm]">Satz ${i + 1}</span>`).join("")}</div>`}
+    ${row(m.team1)}${row(m.team2)}
+    <div class="flex items-end justify-between"><div class="pt-[1mm] text-xs text-slate-600">${short ? "Ein Satz" : `${Math.ceil(sets.best_of / 2)} Gewinnsätze`} bis ${sets.points}, 2 Punkte Vorsprung</div>
+    <div class="flex items-baseline gap-[2mm] pt-[1mm] w-[100mm] leading-tight"><span>Schiedsgericht:</span><div class="min-w-0 flex-1">${name(m.referee)}</div></div></div>
+    ${tally(sets)}
+    <div class="mt-auto flex items-end gap-[2mm] pb-[2mm] font-bold">Sieger:<div class="flex-1 border-b border-slate-900"></div></div></div>`;
+}
+
+const slips = [], blanks = [];
+const EMPTY_PAGES = { 3: 2, 2: 1 }; // pages with empty slips: 6 for one set, 2 for several sets
+// Three slips with one set fit on a page, or two with several sets.
+const SIZES = [[3, (m) => m.best_of === 1], [2, (m) => m.best_of > 1]];
+// One pile per court and stage, each starting on a new page: court 1 group phase, court 1 final round, court 2 ...
+for (const court of [...new Set(all.map((m) => m.court))].sort())
+  for (const group of [true, false])
+    for (const [perPage, fits] of SIZES) {
+      const matches = all.filter((m) => m.court === court && (m.phase === "group") === group && fits(m));
+      for (let i = 0; i < matches.length; i += perPage)
+        slips.push(`<section class="sheet portrait">${matches.slice(i, i + perPage).map(slip).join("")}</section>`);
+    }
+for (const [perPage, fits] of SIZES) {
+  const matches = all.filter(fits);
+  if (!matches.length) continue;
+  const empty = slip({ best_of: matches[0].best_of, points: matches[0].points, team1: { name: "Team 1" }, team2: { name: "Team 2" }, referee: { name: "" } });
+  blanks.push(`<section class="sheet portrait">${empty.repeat(perPage)}</section>`.repeat(EMPTY_PAGES[perPage]));
+}
+document.getElementById("pages").innerHTML = plan("Spielplan Gruppenphase", true) + plan("Spielplan Finalrunde", false) + slips.join("") + blanks.join("");
+// A plan with many rounds or long names is printed smaller, so that it still fits on one page (192mm high).
+const millimetre = document.querySelector(".part-plan").clientWidth / (277 + 18);
+function fitOnPage(sheet, content, limit) {
+  for (let zoom = 1; sheet.clientHeight / millimetre - 18 > limit && zoom > 0.5; zoom -= 0.02) content.style.zoom = zoom;
+}
+for (const sheet of document.querySelectorAll(".part-plan")) fitOnPage(sheet, sheet.querySelector("table"), 188);
+// One poster for each court and one for the entrance, then small codes to cut out.
+const poster = document.getElementById("poster"), courtCount = new Set(all.map((m) => m.court)).size;
+const card = `<div class="card">${poster.querySelector("svg").outerHTML}<div class="text-xl font-bold">Spielplan &amp; Ergebnisse</div><div class="text-sm">Code scannen und das eigene Team auswählen</div></div>`;
+poster.insertAdjacentHTML("afterend", poster.outerHTML.replace(' id="poster"', "").repeat(courtCount)
+  + `<section class="sheet portrait"><div class="cards">${card.repeat(6)}</div></section>`);
+</script>
+</body>
+</html>

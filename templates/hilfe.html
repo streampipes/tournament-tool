@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyballturnier: Hilfe für die Turnierleitung</title>
+<style>/*CSS*/</style>
+<style>
+  /* Read on the notebook, but every sheet also fits on an A4 page. */
+  @page { size: A4 landscape; margin: 9mm; }
+  @page portrait { size: A4 portrait; margin: 9mm; }
+  .sheet { break-after: page; width: 277mm; margin: 0 auto; }
+  .portrait { page: portrait; width: 190mm; }
+  .plan { overflow-wrap: anywhere; hyphens: auto; }
+  .plan code { hyphens: none; }
+  .plan td, .plan th { border: 1px solid #64748b; padding: 1.2mm 2mm; vertical-align: top; }
+  #delay ol { list-style: decimal; }
+  #delay .plan { overflow-wrap: normal; hyphens: manual; }
+  /* The schedule with arrows, drawn by arrows.py. */
+  .arrows { height: 191mm; overflow: hidden; font-size: 8.5pt; line-height: 1.3; }
+  .arrows * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .arrows h1 { font-size: 14pt; font-weight: 700; }
+  .arrows .markers { position: absolute; width: 0; height: 0; }
+  .arrows .l { margin-bottom: .8mm; }
+  .arrows .l > span { margin-right: 4mm; white-space: nowrap; }
+  .arrows .l svg { display: inline; width: 9mm; margin-right: 1mm; }
+  .arrows .k { font-style: normal; font-weight: 700; padding: 0 1.5mm; border-radius: 1mm; margin-right: 1mm; }
+  .arrows .chgk { border: .6mm solid #0f172a; background: #7dd3fc; } .arrows .gapk { background: #fbcfe8; color: #831843; }
+  .arrows .movek { border: .4mm dashed #0f766e; color: #0f766e; }
+  .arrows .drawing { margin: 0 auto; } .arrows .drawing svg { display: block; width: 100%; height: auto; }
+  .arrows .drawing .tl { margin-top: 1mm; }
+  .arrows text { font-size: 11px; text-anchor: middle; fill: #0f172a; }
+  .arrows .h { font-weight: 700; font-size: 12px; } .arrows .c { font-weight: 600; }
+  .arrows .r { font-size: 10px; fill: #334155; } .arrows .f { font-style: italic; fill: #64748b; }
+  .arrows .t { text-anchor: end; font-size: 10.5px; fill: #475569; } .arrows .no { text-anchor: start; font-size: 10px; fill: #475569; }
+  .arrows .men { fill: #e0f2fe; } .arrows .women { fill: #dcfce7; } .arrows .lunch { fill: #f1f5f9; stroke: #cbd5e1; }
+  .arrows .free { fill: #f1f5f9; stroke: #cbd5e1; stroke-dasharray: 3 3; }
+  .arrows .target { fill: #f0fdfa; stroke: #0f766e; } .arrows .moved { fill: none; stroke: #0f766e; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .arrows .tag { fill: #0f766e; } .arrows .m { font-size: 10px; font-weight: 700; fill: #0f766e; } .arrows .m2 { font-size: 10px; fill: #0f766e; }
+  .arrows .chip { fill: white; fill-opacity: .75; } .arrows .refe { fill-opacity: .35; }
+  .arrows .chip.b2b { fill: #fed7aa; fill-opacity: 1; stroke: #ea580c; } .arrows .chip.before { fill: #ede9fe; fill-opacity: 1; stroke: #7c3aed; }
+  .arrows .chip.row { fill: #e2e8f0; fill-opacity: 1; stroke: #475569; }
+  .arrows .a { fill: none; stroke-width: 2; } .arrows .a.b2b { stroke: #ea580c; }
+  .arrows .a.before { stroke: #7c3aed; stroke-dasharray: 5 3; } .arrows .a.row { stroke: #475569; stroke-dasharray: 1.5 3; }
+  .arrows .ev { font-size: 9px; font-style: italic; fill: #5b21b6; text-anchor: start; }
+  .arrows .end { fill: #0f172a; } .arrows .e { font-size: 8.5px; font-weight: 600; fill: white; }
+  .arrows .tp.men { fill: #7dd3fc; } .arrows .tp.women { fill: #86efac; } .arrows .tr { fill: white; stroke: #64748b; }
+  .arrows .chg { stroke: #0f172a; stroke-width: 2.5; } .arrows .done { fill: #f8fafc; }
+  .arrows .gap1 { fill: #fdf2f8; } .arrows .gap2 { fill: #fbcfe8; } .arrows .gap3 { fill: #f472b6; }
+  .arrows .th { text-anchor: start; font-weight: 700; font-size: 13px; } .arrows .tn { text-anchor: start; font-weight: 600; font-size: 11.5px; }
+  .arrows .gt { font-weight: 700; fill: #831843; } .arrows .gt2 { font-size: 10.5px; fill: #9d174d; }
+  .arrows .dt { font-size: 10.5px; font-style: italic; fill: #94a3b8; } .arrows .pt { font-size: 9.5px; font-weight: 600; } .arrows .rt { font-size: 9.5px; }
+  @media print { body { background: white; } }
+  @media screen { .sheet { background: white; padding: 9mm; margin-bottom: 8mm; box-sizing: content-box; } }
+</style>
+</head>
+<body class="bg-slate-200 text-slate-900">
+<section class="sheet portrait leading-snug">
+  <h1 class="text-2xl font-bold">Spickzettel für die Turnierleitung</h1>
+  <h2 class="pt-4 text-lg font-bold">Vor dem ersten Spiel</h2>
+  <ul class="list-disc pl-5">
+    <li>Laptop am Strom, Ruhezustand und automatische Updates aus.</li>
+    <li>Script starten: Es muss „Veröffentlicht“ melden. Danach die Seite am Handy prüfen.</li>
+    <li id="conversions"></li>
+    <li>Bei der Begrüßung: Reihung bei Gleichstand, Wartezeit bei Verspätung, Pfeifen bis zum letzten Einsatz, Spielzettel sofort abgeben, Zeiten sind ungefähr.</li>
+  </ul>
+  <h2 class="pt-4 text-lg font-bold">Nach jedem Spiel</h2>
+  <p>Zettel prüfen, Feldnummer eingeben, Sätze eingeben, Sieger laut vorlesen, dann speichern. Zettel aufheben.</p>
+  <h2 class="pt-4 text-lg font-bold">Sonderfälle: Datei ändern, speichern, im Script <b>p</b> eingeben</h2>
+  <p>Ergebnisse stehen in <code>results/men/</code> und <code>results/women/</code>: <code>group.json</code> (Gruppenphase), <code>lower.json</code> (untere Gruppe bei 9 Teams), <code>knockout.json</code> (alle anderen Spiele der Finalrunde). Eine Zeile pro Spiel, dazwischen ein Komma, nach der letzten keines.</p>
+  <table class="plan mt-2 w-full border-collapse text-sm">
+    <tr><th class="w-[52mm] text-left">Fall</th><th class="text-left">Zeile (Nummer anpassen)</th></tr>
+    <tr><td>Nicht angetreten, zweites Team gewinnt</td><td><code>"M02": {"forfeit": true, "winner": 2}</code></td></tr>
+    <tr><td>Falsch eingetragen</td><td>Punkte bei <code>"sets"</code> ändern, oder die Zeile löschen und neu eingeben</td></tr>
+    <tr><td>Gleichstand, Los entscheidet</td><td>In <code>data/men/lots.json</code> (Damen: <code>women</code>) die genauen Teamnamen:<br><code>"A": ["Team X", "Team Y"]</code></td></tr>
+    <tr><td>Feld ist später oder früher dran</td><td>Im Script <b>v</b>, dann Feld und Minuten: <code>15</code> = später, <code>-10</code> = früher, <code>0</code> = im Plan</td></tr>
+    <tr><td>Anderes Schiedsgericht</td><td>In <code>data/men/schedule.json</code> (Damen: <code>women</code>) beim Spiel: <code>"referee": "team B3"</code></td></tr>
+  </table>
+  <ul class="list-disc pl-5 pt-3">
+    <li><b>Früher fertig?</b> Das nächste Spiel darf gleich beginnen, wenn beide Teams und das Schiedsgericht da sind.</li>
+    <li><b>Dateien</b> vor jeder Änderung neu öffnen und danach schließen. Ein altes Fenster überschreibt sonst neue Ergebnisse.</li>
+    <li><b>ACHTUNG</b> im Script: Eine Korrektur hat eine schon gespielte Paarung verändert. Zettel vergleichen.</li>
+    <li><b>Kein Internet:</b> normal weiterarbeiten. Es wird später hochgeladen.</li>
+    <li><b>Laptop fällt aus:</b> mit dem gedruckten Spielplan und den Spielzetteln weiterspielen, später nachtragen.</li>
+  </ul>
+</section>
+
+<section id="delay" class="sheet portrait leading-snug"></section>
+
+<div id="arrows"></div>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*COMMON*/
+const page = readPage(document.getElementById("data").textContent);
+
+// A single set can be cut to 15 when a court is late (see the delay sheet).
+const SHORT_SET = 15;
+const canBeShort = (sets) => sets.best_of === 1 && sets.points > SHORT_SET;
+
+// What to do when a court is late. Worked out by catchup.py for the schedule in use.
+function delaySheet() {
+  const { courts, moves } = page.delay_help;
+  const settings = page.competitions[0].matches.find((m) => m.phase === "group");
+  const row = (cells) => `<tr>${cells.map((x) => `<td>${x}</td>`).join("")}</tr>`;
+  const free = courts.map((c) => row([`<b>Feld&nbsp;${c.court}</b>`,
+    c.free.map((f) => `${f.time}&nbsp;(${f.minutes}&nbsp;Min.${f.conversion ? " neben dem Umbau" : ""})`).join(", ") || "keine",
+    c.tail > 2 ? `<b>Die letzten ${c.tail} Spiele folgen ohne freie Zeit aufeinander.</b>` : ""])).join("");
+  const list = moves.map((m) => {
+    const c = page.competitions.find((x) => x.key === m.key), match = c.matches.find((x) => x.id === m.id);
+    return row([`Feld&nbsp;${m.from}`, `<b>${m.id}</b>, ${m.time}<br>${shortName(match.team1)} – ${shortName(match.team2)}`,
+      `<b>Feld ${m.to}</b>${m.closed ? "<br>falls noch aufgebaut" : ""}`,
+      m.changed ? `<b>${shortName(m.referee)}</b> statt ${shortName(match.referee)}<br><code>"${m.reference}"</code>` : `bleibt: ${shortName(m.referee)}`,
+      `${m.minutes}&nbsp;Min.`]);
+  }).join("");
+  // The savings are rounded from simulations of a late day with the schedules for sets to 20.
+  const final = page.competitions.flatMap((c) => c.matches.filter((m) => m.phase !== "group"));
+  const low = final.filter((m) => m.phase === "lower" || /^(X|P7|P9)/.test(m.round));
+  const ids = (list) => list.map((m) => m.id).sort().join(", ");
+  const steps = canBeShort(settings) ? `<p>Vor der Finalrunde entscheiden und allen ansagen. Der Reihe nach, bis es reicht:</p>
+  <table class="plan mt-2 w-full border-collapse text-sm"><tr class="text-left"><th>Stufe</th><th>Was</th><th>Eintragen</th><th>Spart insgesamt</th></tr>
+    ${row(["<b>1</b>", `<b>Untere Spiele bis ${SHORT_SET}</b> statt ${settings.points}: ${ids(low)}`,
+      `In beiden <code>settings.json</code> bei <code>lower</code>: <code>"points": ${SHORT_SET}</code>`,
+      "5 bis 15&nbsp;Min."])}
+    ${row(["<b>2</b>", "<b>Einspielen am Feld nur 3 Minuten</b>, vorher neben dem Feld aufwärmen", "nichts", "20 bis 30&nbsp;Min."])}
+    ${row(["<b>3</b>", `<b>Auch Viertelfinale und Spiel um Platz 5 bis ${SHORT_SET}</b>, soweit es sie gibt`,
+      `In beiden <code>settings.json</code> bei <code>knockout</code>: <code>"points": ${SHORT_SET}</code>`, "25 bis 40&nbsp;Min."])}
+  </table>
+  <p class="pt-2">Gleichwertige Spiele (z. B. beide Viertelfinale) immer gleich lang spielen.</p>`
+    : `<p><b>Die einzelnen Sätze gehen schon nur bis ${settings.points}.</b> Das Einspielen am Feld auf 3 Minuten kürzen und vorher neben dem Feld aufwärmen.</p>`;
+  return `<h1 class="text-2xl font-bold">Was tun bei Verspätung?</h1>
+  <ol class="list-decimal pl-5 pt-3">
+    <li><b>Eintragen:</b> im Script <b>v</b>, dann Feld und Minuten. Die Teams sehen die neuen Zeiten am Handy.</li>
+    <li><b>Bis etwa 20 Minuten: nichts verschieben.</b> Die nächste freie Zeit auf dem Feld holt das meiste auf.</li>
+    ${moves.length ? `<li><b>Ab etwa 25 Minuten:</b> wenn es zeitlich passt, ein Spiel aus der Tabelle unten auf ein anderes Feld verlegen.</li>
+    <li><b>Mehrere Felder spät oder kein passendes Spiel:</b> kürzer spielen, siehe unten.</li>` : `<li><b>Ab etwa 25 Minuten:</b> kürzer spielen, siehe unten.</li>`}
+    <li><b>Zu früh dran?</b> Gut so, einfach weiterspielen und mit Minus eintragen, z. B. <code>-10</code>.</li>
+  </ol>
+  <h2 class="pt-4 text-lg font-bold">Freie Zeit auf jedem Feld</h2>
+  <table class="plan mt-2 w-full border-collapse text-sm">${free}</table>
+  <h2 class="pt-4 text-lg font-bold">Diese Spiele lassen sich verlegen</h2>
+  ${moves.length ? `<p>Die Uhrzeit bleibt, nur das Feld ändert sich. Das andere Feld muss im Plan sein. Immer nur ein Spiel verlegen und danach neu schauen. Beide Teams und das Schiedsgericht persönlich verständigen.</p>
+  <table class="plan mt-2 w-full border-collapse text-sm"><tr class="text-left"><th>Spät dran</th><th>Spiel</th><th>Verlegen auf</th><th>Schiedsgericht</th><th>Bringt</th></tr>${list}</table>
+  <p class="pt-2"><b>So geht es:</b> In <code>data/men/schedule.json</code> (Nummern mit M) oder <code>data/women/schedule.json</code> (W) in der Zeile des Spiels <code>"court"</code> ändern, wenn nötig auch <code>"referee"</code>. Speichern, im Script <b>p</b>. Danach das späte Feld prüfen: Ist das Spiel davor schon eingetragen, die gewonnenen Minuten mit <b>v</b> selbst abziehen (z. B. 25 → 4).</p>`
+    : `<p>In diesem Spielplan keines: Jede Verlegung bringt ein Team in Zeitnot. Bei großer Verspätung kürzer spielen.</p>`}
+  <h2 class="pt-4 text-lg font-bold">Nicht verlegen</h2>
+  <ul class="list-disc pl-5">
+    <li>Andere Spiele: Ein Team müsste an zwei Orten sein oder ohne Pause das Feld wechseln.</li>
+    <li>Herren auf ein Damenfeld oder umgekehrt.</li>
+  </ul>
+  <h2 class="pt-4 text-lg font-bold">Kürzer spielen</h2>
+  ${steps}
+  <ul class="list-disc pl-5 pt-2">
+    ${canBeShort(settings) ? `<li><b>Schon in der Gruppenphase weit zurück:</b> Gruppensätze bis ${SHORT_SET}, spart etwa 5 Minuten pro Spiel. In beiden <code>settings.json</code> bei <code>group</code>: <code>"points": ${SHORT_SET}</code>. Besser vermeiden: Die Punktedifferenz ist dann nicht mehr ganz vergleichbar.</li>` : ""}
+    <li><b>Halbfinale, Spiel um Platz 3 und Finale mit einem Satz:</b> spart etwa 20 Minuten pro Spiel, nur im Notfall. Bei <code>finals</code>: <code>"best_of": 1, "points": 20, "minutes": 25</code>. Gilt für alle noch offenen dieser Spiele.</li>
+    <li>Nach jeder Änderung in einer Datei im Script <b>p</b> eingeben und die Verspätung mit <b>v</b> neu eintragen.</li>
+  </ul>`;
+}
+document.getElementById("delay").innerHTML = `<div>${delaySheet()}</div>`;
+// Printed smaller if needed, so that it still fits on one page (272mm high).
+const delay = document.getElementById("delay"), millimetre = delay.clientWidth / (190 + 18);
+for (let zoom = 1; delay.clientHeight / millimetre - 18 > 272 && zoom > 0.5; zoom -= 0.02) delay.firstElementChild.style.zoom = zoom;
+document.getElementById("conversions").textContent = "Wer baut um? " + page.competitions.flatMap((c) => c.breaks)
+  .filter((b) => b.court).sort((a, b) => a.time.localeCompare(b.time)).map((b) => `Feld ${b.court} ca. ${b.time}: ${b.name}`).join(", ") + ".";
+document.getElementById("arrows").innerHTML = page.arrows.map((sheet) => `<section class="sheet arrows">${sheet}</section>`).join("");
+</script>
+</body>
+</html>
